@@ -1,0 +1,6 @@
+{
+  "name": "SIF4T X DIABLO",
+  "description": "Simplified neon-styled local web runner with silent GitHub project sync, persistent background service, floating quick-launch bubble, and embedded WebView.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
