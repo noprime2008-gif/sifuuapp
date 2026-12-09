@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "sif4t_config": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'noprime2008@gmail.com'"
+    }
+  }
+}

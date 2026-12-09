@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -58,7 +57,6 @@ import com.example.ui.AppScreen
 import com.example.ui.LaunchSyncState
 import com.example.ui.MainViewModel
 import com.example.ui.UiEvent
-import com.example.ui.components.AdminPinDialog
 import com.example.ui.components.ControlButtonsSection
 import com.example.ui.components.HeaderCard
 import com.example.ui.components.LiveConsoleCard
@@ -66,7 +64,6 @@ import com.example.ui.components.NoInternetBlockingDialog
 import com.example.ui.components.NoticeDialog
 import com.example.ui.components.SessionInfoDialog
 import com.example.ui.components.UpdateDialog
-import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.WebViewScreen
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.PureBlack
@@ -90,10 +87,6 @@ class MainActivity : ComponentActivity() {
             val isInstalled by viewModel.isProjectInstalled.collectAsStateWithLifecycle()
             val isConnected by viewModel.isNetworkConnected.collectAsStateWithLifecycle()
             val floatingEnabled by viewModel.floatingEnabled.collectAsStateWithLifecycle()
-            val githubToken by viewModel.githubToken.collectAsStateWithLifecycle()
-            val isSavingToCloud by viewModel.isSavingToCloud.collectAsStateWithLifecycle()
-            val showPinDialog by viewModel.showPinDialog.collectAsStateWithLifecycle()
-            val pinError by viewModel.pinError.collectAsStateWithLifecycle()
             val showSessionInfo by viewModel.showSessionInfoDialog.collectAsStateWithLifecycle()
             val showNotice by viewModel.showNoticeDialog.collectAsStateWithLifecycle()
             val showUpdate by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
@@ -144,7 +137,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             SmokeBackdrop()
                             NoInternetBlockingDialog(
-                                onRetry = viewModel::syncCloudConfigOnLaunch
+                                onRetry = viewModel::startFirebaseRealtimeSync
                             )
                         }
                     }
@@ -158,7 +151,6 @@ class MainActivity : ComponentActivity() {
                                     isInstalled = isInstalled,
                                     isConnected = isConnected,
                                     floatingEnabled = floatingEnabled,
-                                    onLogoLongPress = viewModel::onLogoLongPressed,
                                     onCopyClick = {
                                         val textToCopy = runnerState.localhostUrl
                                             ?.takeIf { it.isNotBlank() }
@@ -190,24 +182,6 @@ class MainActivity : ComponentActivity() {
                                     onBackToConsole = viewModel::closeWebView
                                 )
                             }
-
-                            AppScreen.ADMIN_PANEL -> {
-                                AdminPanelScreen(
-                                    initialConfig = adminConfig,
-                                    initialGitHubToken = githubToken,
-                                    isSavingToCloud = isSavingToCloud,
-                                    onSaveToCloud = viewModel::saveAdminConfigToCloud,
-                                    onBack = viewModel::closeAdminPanel
-                                )
-                            }
-                        }
-
-                        if (showPinDialog) {
-                            AdminPinDialog(
-                                errorText = pinError,
-                                onVerify = viewModel::submitAdminPin,
-                                onDismiss = viewModel::dismissPinDialog
-                            )
                         }
 
                         if (showSessionInfo) {
@@ -369,7 +343,6 @@ private fun DashboardScreen(
     isInstalled: Boolean,
     isConnected: Boolean,
     floatingEnabled: Boolean,
-    onLogoLongPress: () -> Unit,
     onCopyClick: () -> Unit,
     onUserIconClick: () -> Unit,
     onOpenWebsiteClick: () -> Unit,
@@ -399,8 +372,7 @@ private fun DashboardScreen(
             HeaderCard(
                 config = adminConfig,
                 isConnected = isConnected,
-                runnerStatus = runnerState.status,
-                onLogoLongPress = onLogoLongPress
+                runnerStatus = runnerState.status
             )
 
             LiveConsoleCard(

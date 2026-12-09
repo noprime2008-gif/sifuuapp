@@ -12,9 +12,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.AdminConfig
 import com.example.data.AdminPrefsRepository
-import com.example.data.CloudConfigManager
-import com.example.data.CloudFetchResult
-import com.example.data.CloudSaveResult
+import com.example.data.FirebaseConfigRepository
+import com.example.data.RealtimeConfigEvent
 import com.example.runtime.GitHubRepoManager
 import com.example.runtime.HiddenLogManager
 import com.example.runtime.RunnerStatus
@@ -35,8 +34,7 @@ import kotlinx.coroutines.launch
 
 enum class AppScreen {
     DASHBOARD,
-    WEBVIEW,
-    ADMIN_PANEL
+    WEBVIEW
 }
 
 enum class LaunchSyncState {
@@ -56,7 +54,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefsRepo = AdminPrefsRepository(appContext)
     private val logManager = HiddenLogManager(appContext)
     private val repoManager = GitHubRepoManager(appContext, prefsRepo, logManager)
-    private val cloudConfigManager = CloudConfigManager(logManager)
+    private val firebaseConfigRepo = FirebaseConfigRepository(appContext, logManager)
 
     val adminConfig: StateFlow<AdminConfig> = prefsRepo.config
     val runnerState: StateFlow<RunnerUiState> = ServerStateHolder.state
@@ -76,18 +74,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _floatingEnabled = MutableStateFlow(prefsRepo.isFloatingWindowEnabled())
     val floatingEnabled: StateFlow<Boolean> = _floatingEnabled.asStateFlow()
 
-    private val _githubToken = MutableStateFlow(prefsRepo.getGitHubToken())
-    val githubToken: StateFlow<String> = _githubToken.asStateFlow()
-
-    private val _isSavingToCloud = MutableStateFlow(false)
-    val isSavingToCloud: StateFlow<Boolean> = _isSavingToCloud.asStateFlow()
-
-    private val _showPinDialog = MutableStateFlow(false)
-    val showPinDialog: StateFlow<Boolean> = _showPinDialog.asStateFlow()
-
-    private val _pinError = MutableStateFlow<String?>(null)
-    val pinError: StateFlow<String?> = _pinError.asStateFlow()
-
     private val _showSessionInfoDialog = MutableStateFlow(false)
     val showSessionInfoDialog: StateFlow<Boolean> = _showSessionInfoDialog.asStateFlow()
 
@@ -103,10 +89,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _events = MutableSharedFlow<UiEvent>()
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
-    private var logoPressCount = 0
-    private var logoResetJob: Job? = null
-    private var hasCheckedStartupDialogs = false
+    private var configListenerJob: Job? = null
+    private var timeoutFallbackJob: Job? = null
+    private var hasCompletedInitialSync = false
     private var pendingAutoOpenWebView = false
+    private var lastShownNoticeSignature: String? = null
 
     init {
         viewModelScope.launch {
@@ -117,53 +104,107 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        syncCloudConfigOnLaunch()
+        startFirebaseRealtimeSync()
     }
 
-    fun syncCloudConfigOnLaunch() {
-        viewModelScope.launch {
-            _launchSyncState.value = LaunchSyncState.SYNCING
-            val connected = checkNetworkConnected()
-            _isNetworkConnected.value = connected
-            if (!connected) {
-                _launchSyncState.value = LaunchSyncState.NO_INTERNET
-                return@launch
-            }
+    fun startFirebaseRealtimeSync() {
+        val connected = checkNetworkConnected()
+        _isNetworkConnected.value = connected
+        if (!connected) {
+            configListenerJob?.cancel()
+            timeoutFallbackJob?.cancel()
+            _launchSyncState.value = LaunchSyncState.NO_INTERNET
+            return
+        }
 
-            when (val result = cloudConfigManager.fetchConfig(prefsRepo.getCurrentConfig())) {
-                is CloudFetchResult.Success -> {
-                    prefsRepo.saveConfig(result.config)
-                    prefsRepo.markCloudConfigCached()
-                    _floatingEnabled.value = prefsRepo.isFloatingWindowEnabled()
-                    _launchSyncState.value = LaunchSyncState.READY
-                    syncFloatingServiceIfPermitted()
-                    checkStartupDialogs()
-                }
-                is CloudFetchResult.Failed -> {
-                    _floatingEnabled.value = prefsRepo.isFloatingWindowEnabled()
-                    _launchSyncState.value = LaunchSyncState.READY
-                    syncFloatingServiceIfPermitted()
-                    _events.emit(UiEvent.ToastMessage("Using Old Config"))
-                    checkStartupDialogs()
+        if (!hasCompletedInitialSync) {
+            _launchSyncState.value = LaunchSyncState.SYNCING
+        }
+
+        timeoutFallbackJob?.cancel()
+        timeoutFallbackJob = viewModelScope.launch {
+            delay(5000L)
+            if (!hasCompletedInitialSync) {
+                hasCompletedInitialSync = true
+                _launchSyncState.value = LaunchSyncState.READY
+                syncFloatingServiceIfPermitted()
+                evaluateNoticeAndUpdateDialogs(prefsRepo.getCurrentConfig(), isInitial = true)
+            }
+        }
+
+        configListenerJob?.cancel()
+        configListenerJob = viewModelScope.launch {
+            firebaseConfigRepo.observeConfig(prefsRepo.getCurrentConfig()).collect { event ->
+                when (event) {
+                    is RealtimeConfigEvent.Updated -> {
+                        timeoutFallbackJob?.cancel()
+                        val previousConfig = prefsRepo.getCurrentConfig()
+                        val updatedConfig = event.config
+                        prefsRepo.saveConfig(updatedConfig)
+                        _floatingEnabled.value = prefsRepo.isFloatingWindowEnabled()
+
+                        val firstSync = !hasCompletedInitialSync
+                        hasCompletedInitialSync = true
+                        _launchSyncState.value = LaunchSyncState.READY
+                        syncFloatingServiceIfPermitted()
+
+                        if (firstSync) {
+                            evaluateNoticeAndUpdateDialogs(updatedConfig, isInitial = true)
+                        } else {
+                            handleLiveConfigDelta(previousConfig, updatedConfig)
+                        }
+                    }
+                    is RealtimeConfigEvent.Cancelled -> {
+                        timeoutFallbackJob?.cancel()
+                        if (!hasCompletedInitialSync) {
+                            hasCompletedInitialSync = true
+                            _launchSyncState.value = LaunchSyncState.READY
+                            syncFloatingServiceIfPermitted()
+                            _events.emit(UiEvent.ToastMessage("Using Cached Config"))
+                            evaluateNoticeAndUpdateDialogs(prefsRepo.getCurrentConfig(), isInitial = true)
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    private fun handleLiveConfigDelta(previous: AdminConfig, updated: AdminConfig) {
+        evaluateNoticeAndUpdateDialogs(updated, isInitial = false, previous = previous)
+
+        // Restart running server immediately if port or server_url changed while running
+        val portOrUrlChanged = previous.port != updated.port || previous.serverUrl != updated.serverUrl
+        if (portOrUrlChanged && runnerState.value.status == RunnerStatus.RUNNING) {
+            restartServer()
+        }
+    }
+
+    private fun evaluateNoticeAndUpdateDialogs(
+        cfg: AdminConfig,
+        isInitial: Boolean,
+        previous: AdminConfig? = null
+    ) {
+        val noticeSig = "${cfg.noticeTitle}|${cfg.noticeMessage}"
+        val shouldOpenNotice = cfg.noticeEnabled && (
+            isInitial ||
+                previous == null ||
+                !previous.noticeEnabled ||
+                noticeSig != lastShownNoticeSignature
+            )
+
+        if (shouldOpenNotice) {
+            lastShownNoticeSignature = noticeSig
+            _showNoticeDialog.value = true
+        } else if (shouldShowUpdateDialog(cfg) &&
+            (isInitial || previous == null || !previous.updateEnabled || previous.latestVersion != cfg.latestVersion)
+        ) {
+            _showUpdateDialog.value = true
         }
     }
 
     fun refreshConnectivity() {
         _isNetworkConnected.value = checkNetworkConnected()
         _isProjectInstalled.value = prefsRepo.isProjectInstalled(appContext)
-    }
-
-    private fun checkStartupDialogs() {
-        if (hasCheckedStartupDialogs) return
-        hasCheckedStartupDialogs = true
-        val cfg = prefsRepo.getCurrentConfig()
-        if (cfg.noticeEnabled) {
-            _showNoticeDialog.value = true
-        } else if (shouldShowUpdateDialog(cfg)) {
-            _showUpdateDialog.value = true
-        }
     }
 
     fun dismissNoticeDialog() {
@@ -182,66 +223,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return cfg.updateEnabled && isNewerVersion(cfg.latestVersion, BuildConfig.VERSION_NAME)
     }
 
-    fun onLogoLongPressed() {
-        logoPressCount++
-        logoResetJob?.cancel()
-        if (logoPressCount >= 5) {
-            logoPressCount = 0
-            _pinError.value = null
-            _showPinDialog.value = true
-        } else {
-            logoResetJob = viewModelScope.launch {
-                delay(6000L)
-                logoPressCount = 0
-            }
-        }
-    }
-
-    fun dismissPinDialog() {
-        _showPinDialog.value = false
-        _pinError.value = null
-    }
-
-    fun submitAdminPin(pin: String) {
-        if (prefsRepo.verifyPin(pin)) {
-            _showPinDialog.value = false
-            _pinError.value = null
-            _currentScreen.value = AppScreen.ADMIN_PANEL
-        } else {
-            _pinError.value = "Invalid PIN"
-        }
-    }
-
-    fun closeAdminPanel() {
-        _currentScreen.value = AppScreen.DASHBOARD
-    }
-
-    fun saveAdminConfigToCloud(newConfig: AdminConfig, tokenInput: String) {
-        if (_isSavingToCloud.value) return
-        viewModelScope.launch {
-            _isSavingToCloud.value = true
-            prefsRepo.saveGitHubToken(tokenInput)
-            _githubToken.value = tokenInput.trim()
-
-            // Always update local cache fallback immediately
-            prefsRepo.saveConfig(newConfig)
-            prefsRepo.markCloudConfigCached()
-            _floatingEnabled.value = prefsRepo.isFloatingWindowEnabled()
-
-            when (val res = cloudConfigManager.saveConfigToGitHub(newConfig, tokenInput)) {
-                is CloudSaveResult.Success -> {
-                    _isSavingToCloud.value = false
-                    _events.emit(UiEvent.ToastMessage("Saved - All phones will get update on next launch"))
-                    _currentScreen.value = AppScreen.DASHBOARD
-                }
-                is CloudSaveResult.Error -> {
-                    _isSavingToCloud.value = false
-                    _events.emit(UiEvent.ToastMessage(res.reason))
-                }
-            }
-        }
-    }
-
     fun toggleSessionInfoDialog(show: Boolean) {
         _showSessionInfoDialog.value = show
     }
@@ -251,7 +232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val repoUrl = adminConfig.value.githubRepoUrl.trim()
         if (repoUrl.isBlank()) {
             viewModelScope.launch {
-                _events.emit(UiEvent.ToastMessage("Set GitHub Repo URL in Admin Panel (long-press logo 5x)"))
+                _events.emit(UiEvent.ToastMessage("Repository URL not set in Firebase config"))
             }
             return
         }

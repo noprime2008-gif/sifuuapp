@@ -7,11 +7,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,9 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -88,16 +84,13 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.headerGradientColors
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HeaderCard(
     config: AdminConfig,
     isConnected: Boolean,
     runnerStatus: RunnerStatus,
-    onLogoLongPress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
     val infiniteTransition = rememberInfiniteTransition(label = "rainbow_border")
     val shift by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -136,7 +129,7 @@ fun HeaderCard(
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Circular app logo avatar (5x long press opens Admin Panel login)
+            // Left: Circular app logo avatar
             Box(
                 modifier = Modifier
                     .size(54.dp)
@@ -145,13 +138,6 @@ fun HeaderCard(
                     .padding(2.dp)
                     .clip(CircleShape)
                     .background(PureBlack)
-                    .combinedClickable(
-                        onClick = {},
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onLogoLongPress()
-                        }
-                    )
                     .testTag("header_logo"),
                 contentAlignment = Alignment.Center
             ) {

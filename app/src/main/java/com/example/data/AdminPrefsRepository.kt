@@ -17,14 +17,6 @@ class AdminPrefsRepository(context: Context) {
     fun getCurrentConfig(): AdminConfig = _config.value
 
     private fun loadConfig(): AdminConfig {
-        if (!prefs.getBoolean(KEY_PIN_MIGRATED_121314, false)) {
-            val existingPin = prefs.getString(KEY_ADMIN_PIN, null)
-            val editor = prefs.edit().putBoolean(KEY_PIN_MIGRATED_121314, true)
-            if (existingPin == "1122") {
-                editor.putString(KEY_ADMIN_PIN, AdminConfig.DEFAULT_PIN)
-            }
-            editor.apply()
-        }
         val storedPort = prefs.getInt(KEY_PORT, AdminConfig.DEFAULT_PORT).coerceIn(1, 65535)
         val storedServerUrl = prefs.getString(KEY_SERVER_URL, null)
             ?.takeIf { it.isNotBlank() }
@@ -39,7 +31,7 @@ class AdminPrefsRepository(context: Context) {
             mainFileName = (prefs.getString(KEY_MAIN_FILE, AdminConfig.DEFAULT_MAIN_FILE)
                 ?: AdminConfig.DEFAULT_MAIN_FILE).ifBlank { AdminConfig.DEFAULT_MAIN_FILE },
             port = storedPort,
-            noticeEnabled = prefs.getBoolean(KEY_NOTICE_ENABLED, true),
+            noticeEnabled = prefs.getBoolean(KEY_NOTICE_ENABLED, false),
             noticeTitle = prefs.getString(KEY_NOTICE_TITLE, "Notice") ?: "Notice",
             noticeMessage = prefs.getString(KEY_NOTICE_MESSAGE, "") ?: "",
             noticeButtonLink = prefs.getString(KEY_NOTICE_LINK, "") ?: "",
@@ -55,9 +47,7 @@ class AdminPrefsRepository(context: Context) {
             appName = (prefs.getString(KEY_APP_NAME, "SIF4T X DIABLO") ?: "SIF4T X DIABLO")
                 .ifBlank { "SIF4T X DIABLO" },
             themeColorKey = prefs.getString(KEY_THEME_COLOR, ThemePalette.RAINBOW.key)
-                ?: ThemePalette.RAINBOW.key,
-            adminPin = (prefs.getString(KEY_ADMIN_PIN, AdminConfig.DEFAULT_PIN)
-                ?: AdminConfig.DEFAULT_PIN).ifBlank { AdminConfig.DEFAULT_PIN }
+                ?: ThemePalette.RAINBOW.key
         )
     }
 
@@ -68,7 +58,6 @@ class AdminPrefsRepository(context: Context) {
             AdminConfig.buildServerUrlForPort(sanitizedPort)
         }
         val sanitizedName = newConfig.appName.trim().ifBlank { "SIF4T X DIABLO" }
-        val sanitizedPin = newConfig.adminPin.trim().ifBlank { AdminConfig.DEFAULT_PIN }
 
         val normalized = newConfig.copy(
             githubRepoUrl = newConfig.githubRepoUrl.trim(),
@@ -83,8 +72,7 @@ class AdminPrefsRepository(context: Context) {
             updateMessage = newConfig.updateMessage.trim(),
             apkDownloadLink = newConfig.apkDownloadLink.trim(),
             appLogoUrl = newConfig.appLogoUrl.trim(),
-            appName = sanitizedName,
-            adminPin = sanitizedPin
+            appName = sanitizedName
         )
 
         prefs.edit()
@@ -105,26 +93,9 @@ class AdminPrefsRepository(context: Context) {
             .putString(KEY_APP_LOGO_URL, normalized.appLogoUrl)
             .putString(KEY_APP_NAME, normalized.appName)
             .putString(KEY_THEME_COLOR, normalized.themeColorKey)
-            .putString(KEY_ADMIN_PIN, normalized.adminPin)
             .apply()
 
         _config.value = normalized
-    }
-
-    fun getGitHubToken(): String = prefs.getString(KEY_GITHUB_TOKEN, "") ?: ""
-
-    fun saveGitHubToken(token: String) {
-        prefs.edit().putString(KEY_GITHUB_TOKEN, token.trim()).apply()
-    }
-
-    fun hasCachedCloudConfig(): Boolean = prefs.getBoolean(KEY_CLOUD_CACHED, false)
-
-    fun markCloudConfigCached() {
-        prefs.edit().putBoolean(KEY_CLOUD_CACHED, true).apply()
-    }
-
-    fun verifyPin(enteredPin: String): Boolean {
-        return enteredPin.trim() == _config.value.adminPin
     }
 
     fun isFloatingWindowEnabled(): Boolean {
@@ -164,7 +135,7 @@ class AdminPrefsRepository(context: Context) {
     fun isServerDesiredRunning(): Boolean = prefs.getBoolean(KEY_SERVER_DESIRED_RUNNING, false)
 
     companion object {
-        private const val PREFS_NAME = "sif4t_diablo_admin_prefs"
+        private const val PREFS_NAME = "sif4t_diablo_user_cache"
         const val WORKSPACE_DIR = "workspace"
 
         private const val KEY_GITHUB_URL = "github_repo_url"
@@ -185,10 +156,6 @@ class AdminPrefsRepository(context: Context) {
         private const val KEY_APP_LOGO_URL = "app_logo_url"
         private const val KEY_APP_NAME = "app_name"
         private const val KEY_THEME_COLOR = "theme_color_key"
-        private const val KEY_ADMIN_PIN = "admin_pin"
-        private const val KEY_PIN_MIGRATED_121314 = "pin_migrated_121314"
-        private const val KEY_GITHUB_TOKEN = "github_cloud_token"
-        private const val KEY_CLOUD_CACHED = "cloud_config_cached"
         private const val KEY_PROJECT_INSTALLED = "project_installed"
         private const val KEY_INSTALLED_COMMIT = "installed_commit"
         private const val KEY_INSTALLED_REPO_URL = "installed_repo_url"

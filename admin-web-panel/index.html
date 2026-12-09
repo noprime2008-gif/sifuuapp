@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIF4T X DIABLO — Cloud Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #000000;
+      --surface: #0a0b10;
+      --elevated: #11131c;
+      --border: #232738;
+      --cyan: #00f0ff;
+      --green: #00ff87;
+      --pink: #ff2e93;
+      --purple: #9d4edd;
+      --red: #ff4d6d;
+      --text: #f8faff;
+      --muted: #9aa3b8;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #0f1628 0%, #000000 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .container {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .rainbow-border {
+      border-radius: 20px;
+      padding: 2px;
+      background: linear-gradient(120deg, var(--green), var(--cyan), var(--pink), var(--purple));
+    }
+    .header-card {
+      background: linear-gradient(180deg, var(--elevated), var(--surface));
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input[type="text"],
+    input[type="url"],
+    input[type="email"],
+    input[type="password"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      background: #05060a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--cyan);
+    }
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+    .helper {
+      font-size: 12px;
+      color: var(--green);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+    }
+    .switch-row span {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--green);
+      color: #000000;
+    }
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--red);
+      border: 1px solid var(--red);
+      padding: 8px 14px;
+      font-size: 12px;
+    }
+    .status-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .status-ok {
+      display: block;
+      background: rgba(0, 255, 135, 0.12);
+      border-color: rgba(0, 255, 135, 0.5);
+      color: var(--green);
+    }
+    .status-err {
+      display: block;
+      background: rgba(255, 77, 109, 0.12);
+      border-color: rgba(255, 77, 109, 0.5);
+      color: var(--red);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="rainbow-border">
+      <div class="header-card">
+        <div>
+          <h1 class="title">SIF4T X DIABLO</h1>
+          <p class="subtitle">Firebase Realtime Admin Panel (/sif4t_config)</p>
+        </div>
+        <button id="logoutBtn" class="btn btn-outline hidden" type="button">LOGOUT</button>
+      </div>
+    </div>
+
+    <div id="statusBanner" class="status-banner"></div>
+
+    <!-- Admin Login Screen -->
+    <form id="loginCard" class="card">
+      <h2 class="card-title">ADMIN AUTHENTICATION</h2>
+      <div class="field">
+        <label for="loginEmail">Admin Email</label>
+        <input id="loginEmail" type="email" value="noprime2008@gmail.com" required autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" placeholder="Enter Firebase Auth password" required autocomplete="current-password" />
+      </div>
+      <button id="loginBtn" class="btn btn-primary" type="submit">SIGN IN</button>
+    </form>
+
+    <!-- Admin Config Editor -->
+    <form id="editorForm" class="container hidden" style="padding:0;">
+      <div class="card">
+        <h2 class="card-title">LINK &amp; PORT SETTINGS</h2>
+
+        <div class="field">
+          <label for="githubUrl">GitHub Repo Link</label>
+          <input id="githubUrl" type="url" value="https://github.com/noprime2008-gif/sifuuapp.git" required />
+        </div>
+
+        <div class="field">
+          <label for="serverUrl">Server URL / Localhost Link</label>
+          <input id="serverUrl" type="url" value="http://127.0.0.1:8080" required />
+        </div>
+
+        <div class="field">
+          <label for="appLink">App Link / Share Link</label>
+          <input id="appLink" type="url" value="https://sif4t-x-diablo.netlify.app" required />
+        </div>
+
+        <div class="field">
+          <label for="portInput">Port Number</label>
+          <input id="portInput" type="number" min="1" max="65535" value="8080" required />
+          <div id="portPreview" class="helper">Server will run on: http://127.0.0.1:8080</div>
+        </div>
+
+        <div class="field">
+          <label for="mainFile">Main File Name</label>
+          <input id="mainFile" type="text" value="main.py" required />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="color: var(--pink);">NOTICE SETTINGS</h2>
+        <div class="switch-row">
+          <span>Notice Enabled (notice_on)</span>
+          <input id="noticeOn" type="checkbox" />
+        </div>
+        <div class="field">
+          <label for="noticeTitle">Notice Title</label>
+          <input id="noticeTitle" type="text" value="Notice" />
+        </div>
+        <div class="field">
+          <label for="noticeMessage">Notice Message</label>
+          <textarea id="noticeMessage" placeholder="Enter announcement message..."></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="color: var(--green);">UPDATE SETTINGS</h2>
+        <div class="switch-row">
+          <span>Update Dialog Enabled (update_on)</span>
+          <input id="updateOn" type="checkbox" />
+        </div>
+        <div class="field">
+          <label for="latestVersion">Latest Version</label>
+          <input id="latestVersion" type="text" value="v1.0" />
+        </div>
+        <div class="field">
+          <label for="updateLink">Update Download Link</label>
+          <input id="updateLink" type="url" placeholder="https://..." />
+        </div>
+      </div>
+
+      <button id="saveBtn" class="btn btn-primary" type="submit">SAVE TO FIREBASE</button>
+    </form>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+    const ALLOWED_ADMIN_EMAIL = "noprime2008@gmail.com";
+
+    // Project: gen-lang-client-0250337593
+    // Replace apiKey/appId if you create a dedicated Web App in Firebase Console Project Settings.
+    const firebaseConfig = {
+      apiKey: "AIzaSyBjclPCcWiln7LBTj1yXjx4-9oS1JcKfME",
+      authDomain: "gen-lang-client-0250337593.firebaseapp.com",
+      databaseURL: "https://gen-lang-client-0250337593-default-rtdb.firebaseio.com",
+      projectId: "gen-lang-client-0250337593",
+      storageBucket: "gen-lang-client-0250337593.firebasestorage.app",
+      messagingSenderId: "57594738616"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const configRef = ref(db, "sif4t_config");
+
+    const loginCard = document.getElementById("loginCard");
+    const editorForm = document.getElementById("editorForm");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const statusBanner = document.getElementById("statusBanner");
+
+    const githubUrlEl = document.getElementById("githubUrl");
+    const serverUrlEl = document.getElementById("serverUrl");
+    const appLinkEl = document.getElementById("appLink");
+    const portInputEl = document.getElementById("portInput");
+    const portPreviewEl = document.getElementById("portPreview");
+    const mainFileEl = document.getElementById("mainFile");
+    const noticeOnEl = document.getElementById("noticeOn");
+    const noticeTitleEl = document.getElementById("noticeTitle");
+    const noticeMessageEl = document.getElementById("noticeMessage");
+    const updateOnEl = document.getElementById("updateOn");
+    const latestVersionEl = document.getElementById("latestVersion");
+    const updateLinkEl = document.getElementById("updateLink");
+    const saveBtn = document.getElementById("saveBtn");
+
+    let unsubscribeDb = null;
+
+    function showStatus(message, isError = false) {
+      statusBanner.textContent = message;
+      statusBanner.className = "status-banner " + (isError ? "status-err" : "status-ok");
+    }
+
+    function clearStatus() {
+      statusBanner.textContent = "";
+      statusBanner.className = "status-banner";
+    }
+
+    function syncServerUrlWithPort(portValue) {
+      const cleanPort = String(portValue || "8080").replace(/\D/g, "") || "8080";
+      const nextUrl = `http://127.0.0.1:${cleanPort}`;
+      serverUrlEl.value = nextUrl;
+      portPreviewEl.textContent = `Server will run on: ${nextUrl}`;
+    }
+
+    portInputEl.addEventListener("input", () => {
+      syncServerUrlWithPort(portInputEl.value);
+    });
+
+    loginCard.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearStatus();
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      if (email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) {
+        showStatus("Unauthorized admin email.", true);
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        showStatus("Login failed: " + (err?.message || "Invalid credentials"), true);
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+      clearStatus();
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubscribeDb) {
+        unsubscribeDb();
+        unsubscribeDb = null;
+      }
+      if (user && (user.email || "").toLowerCase() === ALLOWED_ADMIN_EMAIL.toLowerCase()) {
+        loginCard.classList.add("hidden");
+        editorForm.classList.remove("hidden");
+        logoutBtn.classList.remove("hidden");
+        showStatus("Signed in as " + user.email + " — Listening to /sif4t_config");
+
+        unsubscribeDb = onValue(configRef, (snapshot) => {
+          const data = snapshot.val();
+          if (!data) return;
+          if (data.github_url !== undefined) githubUrlEl.value = data.github_url;
+          if (data.port !== undefined) {
+            portInputEl.value = data.port;
+            portPreviewEl.textContent = `Server will run on: http://127.0.0.1:${data.port}`;
+          }
+          if (data.server_url !== undefined) serverUrlEl.value = data.server_url;
+          if (data.app_link !== undefined) appLinkEl.value = data.app_link;
+          if (data.main_file !== undefined) mainFileEl.value = data.main_file;
+          if (data.notice_on !== undefined) noticeOnEl.checked = Boolean(data.notice_on);
+          if (data.notice_title !== undefined) noticeTitleEl.value = data.notice_title;
+          if (data.notice_message !== undefined) noticeMessageEl.value = data.notice_message;
+          if (data.update_on !== undefined) updateOnEl.checked = Boolean(data.update_on);
+          if (data.latest_version !== undefined) latestVersionEl.value = data.latest_version;
+          if (data.update_link !== undefined) updateLinkEl.value = data.update_link;
+        }, (err) => {
+          showStatus("Database read error: " + err.message, true);
+        });
+      } else {
+        if (user) {
+          signOut(auth);
+          showStatus("Access denied: admin account only.", true);
+        }
+        loginCard.classList.remove("hidden");
+        editorForm.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+      }
+    });
+
+    editorForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      saveBtn.disabled = true;
+      try {
+        const portNum = Math.min(65535, Math.max(1, parseInt(portInputEl.value, 10) || 8080));
+        const computedServerUrl = serverUrlEl.value.trim() || `http://127.0.0.1:${portNum}`;
+        const payload = {
+          github_url: githubUrlEl.value.trim(),
+          server_url: computedServerUrl,
+          app_link: appLinkEl.value.trim(),
+          port: portNum,
+          main_file: mainFileEl.value.trim() || "main.py",
+          notice_on: Boolean(noticeOnEl.checked),
+          notice_title: noticeTitleEl.value.trim(),
+          notice_message: noticeMessageEl.value.trim(),
+          update_on: Boolean(updateOnEl.checked),
+          latest_version: latestVersionEl.value.trim() || "v1.0",
+          update_link: updateLinkEl.value.trim()
+        };
+        await set(configRef, payload);
+        showStatus("Saved to /sif4t_config — All connected User Apps updated instantly.");
+      } catch (err) {
+        showStatus("Save failed: " + (err?.message || "Permission denied"), true);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

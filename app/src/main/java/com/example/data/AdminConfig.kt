@@ -20,7 +20,7 @@ data class AdminConfig(
     val appLink: String = DEFAULT_APP_LINK,
     val mainFileName: String = DEFAULT_MAIN_FILE,
     val port: Int = DEFAULT_PORT,
-    val noticeEnabled: Boolean = true,
+    val noticeEnabled: Boolean = false,
     val noticeTitle: String = "Notice",
     val noticeMessage: String = "",
     val noticeButtonLink: String = "",
@@ -31,24 +31,21 @@ data class AdminConfig(
     val floatingWindowDefault: Boolean = false,
     val appLogoUrl: String = "",
     val appName: String = "SIF4T X DIABLO",
-    val themeColorKey: String = ThemePalette.RAINBOW.key,
-    val adminPin: String = DEFAULT_PIN
+    val themeColorKey: String = ThemePalette.RAINBOW.key
 ) {
     val themePalette: ThemePalette
         get() = ThemePalette.fromKey(themeColorKey)
 
     companion object {
-        const val DEFAULT_PIN = "121314"
-        const val DEFAULT_GITHUB_URL = "https://github.com/IMSIF4T-ARCH/SIF4T-X-DIABLO"
+        const val DEFAULT_GITHUB_URL = "https://github.com/noprime2008-gif/sifuuapp.git"
         const val DEFAULT_PORT = 8080
         const val DEFAULT_SERVER_URL = "http://127.0.0.1:$DEFAULT_PORT"
         const val DEFAULT_APP_LINK = "https://sif4t-x-diablo.netlify.app"
         const val DEFAULT_MAIN_FILE = "main.py"
 
-        const val CLOUD_CONFIG_RAW_URL =
-            "https://raw.githubusercontent.com/IMSIF4T-ARCH/SIF4T-X-DIABLO/main/config.json"
-        const val CLOUD_CONFIG_API_URL =
-            "https://api.github.com/repos/IMSIF4T-ARCH/SIF4T-X-DIABLO/contents/config.json"
+        const val FIREBASE_CONFIG_PATH = "sif4t_config"
+        const val DEFAULT_RTDB_URL =
+            "https://gen-lang-client-0250337593-default-rtdb.firebaseio.com"
 
         fun buildServerUrlForPort(port: Int): String = "http://127.0.0.1:$port"
     }

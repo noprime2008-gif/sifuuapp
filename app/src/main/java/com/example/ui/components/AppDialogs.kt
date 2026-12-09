@@ -11,27 +11,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -47,82 +38,6 @@ import com.example.ui.theme.SmokeBorderMuted
 import com.example.ui.theme.SmokeSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-
-@Composable
-fun AdminPinDialog(
-    errorText: String?,
-    onVerify: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var pin by remember { mutableStateOf("") }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(SmokeSurface)
-                .border(
-                    1.5.dp,
-                    Brush.linearGradient(listOf(NeonCyan, NeonPink)),
-                    RoundedCornerShape(20.dp)
-                )
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "ADMIN ACCESS",
-                style = MaterialTheme.typography.titleMedium,
-                color = NeonCyan
-            )
-            Text(
-                text = "Enter administrator PIN to configure runner settings.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondary
-            )
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { pin = it.filter { ch -> ch.isDigit() }.take(8) },
-                label = { Text("PIN") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                isError = errorText != null,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NeonCyan,
-                    unfocusedBorderColor = SmokeBorderMuted,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("admin_pin_dialog_input")
-            )
-            if (errorText != null) {
-                Text(
-                    text = errorText,
-                    color = NeonRedActive,
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text("CANCEL", color = TextSecondary)
-                }
-                Button(
-                    onClick = { onVerify(pin) },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = PureBlack),
-                    modifier = Modifier.testTag("admin_pin_unlock_button")
-                ) {
-                    Text("UNLOCK", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun NoticeDialog(
