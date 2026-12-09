@@ -1,0 +1,14 @@
+{
+  "github_url": "https://github.com/IMSIF4T-ARCH/SIF4T-X-DIABLO",
+  "server_url": "http://127.0.0.1:8080",
+  "app_link": "https://sif4t-x-diablo.netlify.app",
+  "port": 8080,
+  "main_file": "main.py",
+  "notice_on": true,
+  "notice_title": "Notice",
+  "notice_message": "Welcome to SIF4T X DIABLO",
+  "update_on": false,
+  "latest_version": "v1.0",
+  "update_link": "",
+  "floating_default": false
+}
